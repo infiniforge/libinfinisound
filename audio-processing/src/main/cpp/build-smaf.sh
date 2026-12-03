@@ -13,3 +13,6 @@ clang++ -std=c++20 -O2 -fPIC -shared -Wall -Wextra \
     "$native_src/third_party/smaf/ma_player.cpp" \
     -Wl,-z,max-page-size=16384 -Wl,-soname,libinfinismaf.so \
     -o "$native_output/arm64-v8a/libinfinismaf.so"
+
+# Android resolves packaged dependencies by SONAME; never retain a Termux path.
+patchelf --remove-rpath "$native_output/arm64-v8a/libinfinismaf.so"

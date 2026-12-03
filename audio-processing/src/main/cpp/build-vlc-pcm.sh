@@ -10,3 +10,6 @@ clang -std=gnu11 -O2 -fPIC -shared -Wall -Wextra \
     "$native_src/vlc_pcm_jni.c" "$native_src/native_synthesis.c" "$native_src/av_pcm_jni.c" -ldl -lm \
     -Wl,-z,max-page-size=16384 -Wl,-soname,libinfinivlcpcm.so \
     -o "$native_output/arm64-v8a/libinfinivlcpcm.so"
+
+# Android resolves packaged dependencies by SONAME; never retain a Termux path.
+patchelf --remove-rpath "$native_output/arm64-v8a/libinfinivlcpcm.so"
