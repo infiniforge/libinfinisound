@@ -29,6 +29,16 @@ object CdAudio {
         return null
     }
 
+    /** Canonical header for a known sector-padded CD PCM timeline, without decoding samples. */
+    fun waveHeader(frames:Long):ByteArray {
+        require(frames>0 && frames%588==0L && frames<=(0xffffffffL-36)/4)
+        return java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray());putInt((36+frames*4).toInt());put("WAVEfmt ".toByteArray());putInt(16)
+            putShort(1);putShort(2);putInt(44100);putInt(176400);putShort(4);putShort(16)
+            put("data".toByteArray());putInt((frames*4).toInt())
+        }.array()
+    }
+
     /** Known-length positional CD PCM; decodes requested blocks and never prepares a complete track. */
     fun open(input: AudioInput, scratch: File, maxBytes: Long,
         processor: AudioFileProcessor = AudioFileProcessor(),

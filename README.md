@@ -303,3 +303,6 @@ encoded input stays intact. Unknown decoded lengths are measured once without
 writing PCM and may use a caller-owned frame-count cache. Android consumers can
 project a positional PCM view through `AudioPcmDescriptor.openReadOnly`, retaining
 source/cache lifetime themselves. See [CD streaming](docs/architecture.md#cd-streaming-and-android-file-projection).
+
+`CdAudio.waveHeader` creates an exact, sector-padded CD PCM header without
+decoding samples, for frontends with an explicit asynchronous readiness policy.

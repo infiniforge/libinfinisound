@@ -200,3 +200,12 @@ Native PCM byte windows exclude RIFF metadata without decoding. The actual
 Saturn/PCE CD readers also compare raw sectors against the projected samples.
 These checks do not establish audible playback, every codec/backend, retail
 CD compatibility or application activity/lifecycle behavior.
+
+
+## Exact CD timeline headers (2026-12-03)
+
+The portable suite now passes 122 tests. The added canonical CD header check
+verifies stereo/44.1 kHz/PCM16 metadata, exact payload length and rejection of
+empty, unaligned or overflowing timelines. The header helper supplies no PCM
+samples. InfiniPlay owns its explicit pending-audio silence policy and worker
+queue; Sound continues to report real decode errors.

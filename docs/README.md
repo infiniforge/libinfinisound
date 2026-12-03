@@ -25,4 +25,4 @@ Reusable audio parsing, decoding, synthesis, metadata, playlists, and signal pro
 
 - [CD audio preparation and byte budgets](architecture.md#cd-audio-preparation).
 
-- [CD streaming and Android file projection](architecture.md#cd-streaming-and-android-file-projection).
+- [CD streaming, exact timeline headers and Android file projection](architecture.md#cd-streaming-and-android-file-projection).

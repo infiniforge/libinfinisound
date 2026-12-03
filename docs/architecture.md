@@ -150,3 +150,10 @@ file-interface adapter, rather than a symbolic link to the descriptor. This is a
 app-owned output, not source selection or a separate user-storage backend. It
 requires no broad storage or READ_LOGS permission. Source selection remains the
 consumer's InfiniSelect integration.
+
+
+`CdAudio.waveHeader(frames)` emits only a validated canonical CD WAVE header for
+an exact, positive, sector-padded stereo PCM timeline. It performs no decoding
+and supplies no samples. Frontends with an explicit pending-audio policy may use
+it while background PCM becomes available; headers and lengths must remain
+accurate, and actual decoder errors still originate from Sound.

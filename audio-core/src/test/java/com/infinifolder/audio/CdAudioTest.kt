@@ -21,6 +21,14 @@ class CdAudioTest {
   PcmWaveWriter.write(stream,file)
   return file
  }
+ @Test fun cdHeadersExposeExactSilenceCapableTimelineWithoutDecoding() {
+  val header=CdAudio.waveHeader(588)
+  assertEquals(44,header.size)
+  val input=MemoryAudioInput(header+ByteArray(2352),"pending.wav")
+  assertEquals("WAVE",CdAudio.nativeFileType(input))
+  assertEquals(CdPcmRange(44,2352),CdAudio.nativePcmRange(input))
+  for(frames in listOf(0L,587L,Long.MAX_VALUE))try {CdAudio.waveHeader(frames);fail()}catch(expected:IllegalArgumentException){}
+ }
  @Test fun convertsRateChannelsAndPrecisionAndPadsCdSectors() {
   val file=source();val original=file.readBytes();val output=File(temp.root,"cd.wav")
   CdAudio.prepare(FileAudioInput(file),output,100000,preference=DecoderPreference.PORTABLE_ONLY)
