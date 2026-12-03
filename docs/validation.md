@@ -173,3 +173,9 @@ AudioWaveSource rather than whole-track encoded/PCM/WAV arrays. Frame-seekable
 streams retain their positioning adapter; lazy failure fallback retains packing
 options. Integrated and standalone compilation are recorded by the consumer.
 No automated tests or real Cast receiver checks are implied by these builds.
+
+CD conversion contracts exercise mono 22.05 kHz/24-bit WAVE → stereo 44.1 kHz/
+16-bit PCM, exact sector padding, source preservation, byte budgets, cancellation
+and existing-output protection. The Termux native dependency manifest now records
+libopenmpt 0.8.10 and libc++ package 30; other package pins are retained. These
+versions are checked explicitly rather than bypassed during compilation.

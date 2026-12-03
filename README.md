@@ -291,3 +291,6 @@ The Termux native tracker dependency versions are pinned in `termux-native-depen
 Portable selection effects: [PCM effects API](docs/pcm-effects.md) provides polarity
 inversion, peak/DC normalization, low/high-pass and notch filters, and a linked
 noise gate without an Android dependency.
+
+`CdAudio.prepare` converts an installed-decoder input to sector-padded Red Book
+PCM WAVE with bounded output; see [CD audio preparation](docs/architecture.md#cd-audio-preparation).

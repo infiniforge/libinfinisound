@@ -22,3 +22,5 @@ Reusable audio parsing, decoding, synthesis, metadata, playlists, and signal pro
 - [Validation of portable/native decoding](validation.md).
 
 - [PCM effects](pcm-effects.md): immutable selection processing, filters, gate and normalization.
+
+- [CD audio preparation and byte budgets](architecture.md#cd-audio-preparation).

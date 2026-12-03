@@ -99,3 +99,16 @@ and linked noise gating. Inputs are never modified; output and resource budgets
 are validated and thread interruption cancels processing. Applications own range
 selection, project/history state, preview, playback and export. See
 [PCM effects](pcm-effects.md) for parameters, smoothing and limits.
+
+## CD audio preparation
+
+`CdAudio.prepare(AudioInput, newDestination, maxBytes, ...)` uses the installed
+codec registry to prepare 44.1 kHz stereo signed 16-bit PCM WAVE, then pads its
+payload to a 2352-byte CD sector. It borrows the reopenable positional input,
+preserves it, and owns only its new output. Random writes patch the RIFF/data
+lengths; the destination must not already exist. `AudioFileProcessor.prepare`
+and `PcmWaveWriter.write` accept a byte budget including the WAV header, checked
+before writing each PCM block. Exhaustion aborts decoding without retrying another
+backend. Padding, free space and cancellation are checked before publication;
+failed new output is removed. Codec availability remains the registry's contract.
+The caller owns CUE/playlist rewriting, staging leases and total media-set limits.

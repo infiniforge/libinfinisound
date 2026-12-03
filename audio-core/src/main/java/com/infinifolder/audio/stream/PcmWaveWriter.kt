@@ -7,7 +7,8 @@ import java.io.RandomAccessFile
 
 /** Streams PCM to a host-owned file and patches the exact frame count on successful completion. */
 object PcmWaveWriter {
-    fun write(stream: PcmStream, destination: File, onSamples: (IntArray, Int) -> Unit = { _, _ -> }, cancelled: () -> Boolean = { false }): PcmFormat {
+    fun write(stream: PcmStream, destination: File, onSamples: (IntArray, Int) -> Unit = { _, _ -> }, cancelled: () -> Boolean = { false }, maxBytes: Long = Long.MAX_VALUE): PcmFormat {
+        if(maxBytes < 44) throw java.io.InterruptedIOException("PCM output exceeds byte budget")
         val format = stream.format
         val width = format.bitsPerSample / 8
         var sampleCount = 0L
@@ -29,6 +30,8 @@ object PcmWaveWriter {
                     val value = samples[i] ushr (32 - format.bitsPerSample)
                     for (j in 0 until width) bytes[i * width + j] = (value ushr (j * 8)).toByte()
                 }
+                if (44 + (sampleCount + count) * width > maxBytes)
+                    throw java.io.InterruptedIOException("PCM output exceeds byte budget")
                 onSamples(samples, count)
                 out.write(bytes, 0, count * width)
                 sampleCount += count

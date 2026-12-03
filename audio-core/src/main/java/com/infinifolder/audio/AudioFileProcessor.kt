@@ -173,7 +173,8 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
 
     fun prepare(input: AudioInput, destination: File, output: PcmOutputOptions,
         preference: DecoderPreference = DecoderPreference.PLATFORM_FIRST,
-        observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false }
+        observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false },
+        maxBytes: Long = Long.MAX_VALUE
     ): AudioPreparation {
         require((input as? FileAudioInput)?.file?.canonicalFile != destination.canonicalFile) { "PCM output must differ from source" }
         try {
@@ -185,7 +186,7 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
                 try {
                     val result = openDecoder(decoder,input).forOutput(output).use { stream ->
                         val metrics = PcmSignalAccumulator()
-                        val format = PcmWaveWriter.write(stream, destination, metrics::add, cancelled)
+                        val format = PcmWaveWriter.write(stream, destination, metrics::add, cancelled, maxBytes)
                         AudioPreparation(format, stream.decoderName ?: decoder.name, stream.sourceFormat, metrics.finish(format))
                     }
                     if (cancelled()) throw InterruptedIOException("Audio preparation cancelled")
