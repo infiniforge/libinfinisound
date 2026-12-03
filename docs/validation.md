@@ -179,3 +179,22 @@ CD conversion contracts exercise mono 22.05 kHz/24-bit WAVE → stereo 44.1 kHz/
 and existing-output protection. The Termux native dependency manifest now records
 libopenmpt 0.8.10 and libc++ package 30; other package pins are retained. These
 versions are checked explicitly rather than bypassed during compilation.
+
+## Positional CD audio and Android projection (2026-12-03)
+
+The audio-core suite passes 120 tests, including CD normalization/padding,
+seek preservation, native header compatibility, unknown-length counting/cache,
+legacy-buffered-decoder exclusion, source/cache alias rejection, bounds,
+cancellation and source preservation. Android composition compiles independently
+of application UI; no pinned third-party codec source was modified.
+
+InfiniPlay's generated-content ART probe exercises the built Sound code with
+AAC, AIFF, FLAC, M4A, MP3, Ogg, Opus, WAVE, WMA and WavPack. Compatible stereo
+44.1 kHz WAVE/Vorbis bypass PCM output. Remaining tracks produce exact-length,
+sector-padded WAVE through AudioPcmDescriptor and an application-owned public
+Libretro VFS adapter. Independent cursors, early/late positional reads, EOF,
+read-only behavior and nonzero decoded samples pass, including a two-minute
+FLAC late seek. No full PCM file is prepared before playback reads, and source
+hashes remain unchanged. The actual Genesis CD reader opens the projections.
+These checks do not establish audible playback, every codec/backend, retail
+CD compatibility or application activity/lifecycle behavior.

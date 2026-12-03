@@ -13,7 +13,7 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
     private val platform = platformDecoders.toList()
     private val fallback = fallbackDecoders.toList()
     private val preferred = preferredDecoders.toList()
-    private fun candidates(input: AudioInput, preference: DecoderPreference): List<PcmDecoder> {
+    private fun candidates(input: AudioInput, preference: DecoderPreference, allowBufferedLegacy: Boolean = true): List<PcmDecoder> {
         val probe = input.probe()
         val platform = this.platform + SoundCapabilities.decoders("platform")
         val fallback = this.fallback + SoundCapabilities.decoders("fallback")
@@ -30,7 +30,7 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
             DecoderPreference.PORTABLE_FIRST -> candidates + preferred + fallback
             DecoderPreference.PLATFORM_FIRST -> preferred + candidates + fallback
         }
-        return all.distinct().filter { it.matches(input, probe) }
+        return all.distinct().filter { (allowBufferedLegacy || it !== LegacyPcmDecoder) && it.matches(input, probe) }
     }
     private fun openDecoder(decoder: PcmDecoder, input: AudioInput): PcmStream = try {
         decoder.open(input)
@@ -73,9 +73,13 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
         return null
     }
 
-    fun openPcm(input: AudioInput, preference: DecoderPreference = DecoderPreference.PLATFORM_FIRST): PcmStream {
+    fun openPcm(input: AudioInput, preference: DecoderPreference = DecoderPreference.PLATFORM_FIRST): PcmStream =
+        openPcm(input,preference,true)
+
+    /** Streaming integrations can exclude the compatibility decoder which buffers the complete input/PCM. */
+    fun openPcm(input: AudioInput, preference: DecoderPreference, allowBufferedLegacy: Boolean): PcmStream {
         var failure: Exception? = null
-        for (decoder in candidates(input, preference)) {
+        for (decoder in candidates(input, preference,allowBufferedLegacy)) {
             checkDecodeCancellation()
             try { return openDecoder(decoder,input) }
             catch (cancel: InterruptedIOException) { throw cancel }

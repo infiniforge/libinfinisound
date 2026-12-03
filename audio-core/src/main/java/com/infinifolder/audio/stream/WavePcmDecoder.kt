@@ -12,8 +12,13 @@ object WavePcmDecoder : PcmDecoder {
         val source = input.open()
         try { return WaveStream(ByteReader(source)) } catch (error: Throwable) { source.close(); throw error }
     }
+    /** Classic uncompressed CD WAVE accepted by legacy emulator readers, without sample conversion. */
+    fun isCdCompatible(input: AudioInput): Boolean = runCatching {
+        (open(input) as WaveStream).use {it.nativeCd}
+    }.getOrDefault(false)
     private class WaveStream(private val r: ByteReader) : BlockPcmStream(), FrameSeekablePcmStream {
         override val format: PcmFormat
+        val nativeCd: Boolean
         private val depth: Int
         private val tag: Int
         private var position: Long
@@ -39,6 +44,7 @@ object WavePcmDecoder : PcmDecoder {
             }
             val info = fmt ?: throw IOException("Missing WAVE format")
             var encoding = le(info, 0, 2).toInt()
+            val originalEncoding=encoding
             if (encoding == 0xfffe) {
                 if (info.size < 40) throw IOException("Truncated extensible WAVE format")
                 encoding = le(info, 24, 2).toInt()
@@ -51,6 +57,7 @@ object WavePcmDecoder : PcmDecoder {
                 throw IOException("Unsupported WAVE PCM format")
             if (channels !in 1..8 || dataLength % (channels * (depth / 8)) != 0L) throw IOException("Incomplete WAVE PCM frame")
             dataStart = dataOffset; position = dataOffset; end = dataOffset + dataLength
+            nativeCd=originalEncoding==1 && rate==44100 && channels==2 && depth==16 && dataLength>0
             format = PcmFormat(rate, channels, dataLength / (channels * (depth / 8)), if (depth <= 16) 16 else depth)
         }
         override fun seekToFrame(frame: Long) {

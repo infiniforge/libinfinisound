@@ -294,3 +294,11 @@ noise gate without an Android dependency.
 
 `CdAudio.prepare` converts an installed-decoder input to sector-padded Red Book
 PCM WAVE with bounded output; see [CD audio preparation](docs/architecture.md#cd-audio-preparation).
+
+`CdAudio.nativeFileType` identifies classic CD-compatible PCM WAVE and stereo
+44.1 kHz Vorbis for consumers with native support. `CdAudio.open` exposes a
+sector-padded, positional CD PCM WAVE view backed by a bounded working cache;
+encoded input stays intact. Unknown decoded lengths are measured once without
+writing PCM and may use a caller-owned frame-count cache. Android consumers can
+project a positional PCM view through `AudioPcmDescriptor.openReadOnly`, retaining
+source/cache lifetime themselves. See [CD streaming](docs/architecture.md#cd-streaming-and-android-file-projection).

@@ -112,3 +112,38 @@ before writing each PCM block. Exhaustion aborts decoding without retrying anoth
 backend. Padding, free space and cancellation are checked before publication;
 failed new output is removed. Codec availability remains the registry's contract.
 The caller owns CUE/playlist rewriting, staging leases and total media-set limits.
+
+## CD streaming and Android file projection
+
+`CdAudio.open` borrows an encoded AudioInput and returns an owned AudioWaveSource
+at 44.1 kHz/stereo/signed 16-bit, padded to 588-frame CD sectors. It preserves the
+source's exact output timeline and retains frame seeking through normalization
+where the decoder supports it. Reads fill the existing block/prefix PCM cache;
+opening the view does not prepare an entire track. The caller supplies a separate
+scratch file and closes the source before removing scratch. Source and metadata
+cache files must not alias the encoded input.
+
+If a codec reports no exact decoded length, the helper measures its output using
+bounded sample buffers and no PCM file, closes it and reopens for playback. An
+optional caller-owned frame-count cache records exact output frames against
+encoded size/mtime and decoder identity. A progress callback reports this scan;
+never substitute an estimated duration or silence. This pass can take time.
+`AudioFileProcessor.openPcm(input, preference, allowBufferedLegacy=false)` excludes
+the old whole-input/PCM compatibility adapter; the original overload retains its
+behavior. Codec availability and other format-specific decoder limits still apply.
+
+`nativeFileType` returns WAVE only for a classic PCM16/stereo/44.1 kHz container,
+using WavePcmDecoder's header parser rather than inferred output precision (8-bit
+input also produces 16-bit streams). Compatible Vorbis headers return OGG. The
+consumer owns whether its particular engine actually accepts that native format.
+
+`audio-processing` provides `AudioPcmDescriptor.openReadOnly`. Android's proxy FD
+adapts caller-owned positional PCM to a normal seekable file descriptor; exact
+size, range validation, early EOF and read errors remain explicit. Caller owns
+handler, descriptor and decoded source/cache lifetimes. Consumers must use the
+returned descriptor (or `dup` it) for positional reads; reopening it through
+`/proc/self/fd` may be denied by Android. Native path-only APIs need a frontend
+file-interface adapter, rather than a symbolic link to the descriptor. This is a projection of
+app-owned output, not source selection or a separate user-storage backend. It
+requires no broad storage or READ_LOGS permission. Source selection remains the
+consumer's InfiniSelect integration.

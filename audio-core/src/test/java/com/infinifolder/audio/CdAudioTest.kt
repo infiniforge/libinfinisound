@@ -41,4 +41,84 @@ class CdAudioTest {
   try {CdAudio.prepare(FileAudioInput(file),output,100000);fail()}catch(expected:IllegalArgumentException){}
   assertEquals("keep",output.readText())
  }
+ @Test fun positionalCdAudioKeepsLongTracksLazyAndSeeksWithoutDecodingThePrefix() {
+  val source=temp.newFile("long.wav")
+  val frames=44100L*600
+  RandomAccessFile(source,"rw").use {out ->
+   fun le16(n:Int) {repeat(2){out.write(n ushr (it*8) and 255)}}
+   fun le32(n:Long) {repeat(4){out.write((n ushr (it*8)).toInt() and 255)}}
+   out.writeBytes("RIFF");le32(36+frames*4);out.writeBytes("WAVEfmt ");le32(16);le16(1);le16(2);le32(44100);le32(176400);le16(4);le16(16);out.writeBytes("data");le32(frames*4)
+   out.setLength(44+frames*4)
+  }
+  val scratch=File(temp.root,"lazy.cache")
+  CdAudio.open(FileAudioInput(source),scratch,200000000,preference=DecoderPreference.PORTABLE_ONLY).use {wave ->
+   assertTrue(wave.progressive)
+   assertTrue(scratch.length()<wave.metadata.length!!)
+   assertEquals(0,wave.preparation.format.totalFrames!!%588)
+   val bytes=ByteArray(64)
+   assertEquals(64,wave.readAt(44+4*44100L*590,bytes,0,64))
+   assertTrue(wave.metadata.attributes.getValue("cachedPcmBytes").toLong()<100000)
+   assertTrue(wave.metadata.attributes.getValue("decoderFrameSeeks").toLong()>0)
+  }
+  assertEquals(44+frames*4,source.length())
+ }
+ @Test fun emptyUnknownLengthAudioFailsWithoutCreatingAPcmFile() {
+  var closed=false;var read=0
+  val decoder=object:PcmDecoder {
+   override val name="UnknownLength"
+   override fun matches(input:AudioInput,probe:AudioProbe)=true
+   override fun open(input:AudioInput)=object:PcmStream {
+    override val format=PcmFormat(44100,2,null,16)
+    override fun read(samples:IntArray,offset:Int,length:Int):Int {read++;return -1}
+    override fun close() {closed=true}
+   }
+  }
+  val scratch=File(temp.root,"no-full-decode.wav")
+  try {CdAudio.open(MemoryAudioInput(byteArrayOf(1),"test.unknown"),scratch,100000,AudioFileProcessor(listOf(decoder)),DecoderPreference.PLATFORM_FIRST);fail()}catch(expected:IOException){}
+  assertTrue(closed);assertEquals(1,read);assertFalse(scratch.exists())
+ }
+ @Test fun nativeVorbisRequiresCdRateAndStereo() {
+  fun header(rate:Int,channels:Int):ByteArray {
+   val bytes=ByteArray(58);"OggS".toByteArray().copyInto(bytes);bytes[26]=1;bytes[27]=30;bytes[28]=1;"vorbis".toByteArray().copyInto(bytes,29);bytes[39]=channels.toByte()
+   repeat(4){bytes[40+it]=(rate ushr (it*8)).toByte()};return bytes
+  }
+  assertEquals("OGG",CdAudio.nativeFileType(MemoryAudioInput(header(44100,2),"track.ogg")))
+  assertNull(CdAudio.nativeFileType(MemoryAudioInput(header(22050,1),"track.ogg")))
+ }
+ @Test fun measuredLengthsAreCachedWithoutSavingTheCountedPcm() {
+  val encoded=temp.newFile("finite.unknown").apply {writeBytes(byteArrayOf(1))}
+  val proof=File(temp.root,"length.txt")
+  var scans=0;var opens=0
+  val decoder=object:PcmDecoder {
+   override val name="CountedFinite"
+   override fun matches(input:AudioInput,probe:AudioProbe)=true
+   override fun open(input:AudioInput):PcmStream {
+    opens++
+    return object:PcmStream {
+     override val format=PcmFormat(44100,2,null,16)
+     var left=10000
+     override fun read(samples:IntArray,offset:Int,length:Int):Int {
+      if(left==0)return -1
+      val n=minOf(left,length/2);repeat(n*2){samples[offset+it]=0x12340000};left-=n;return n*2
+     }
+     override fun close() {}
+    }
+   }
+  }
+  val processor=AudioFileProcessor(listOf(decoder))
+  for(i in 1..2) {
+   val scratch=File(temp.root,"cache$i.wav")
+   CdAudio.open(FileAudioInput(encoded),scratch,100000,processor,DecoderPreference.PLATFORM_FIRST,
+    frameCountCache=proof,onLengthScan={if(it==0L)scans++}).use {wave ->
+    assertTrue(wave.progressive);assertTrue(scratch.length()<wave.metadata.length!!)
+   }
+  }
+  assertEquals(1,scans);assertEquals(3,opens);assertTrue(proof.length()<4096)
+ }
+ @Test fun positionalPreparationCannotOverwriteItsEncodedSource() {
+  val file=source();val original=file.readBytes()
+  try {CdAudio.open(FileAudioInput(file),file,100000);fail()}catch(expected:IllegalArgumentException){}
+  try {CdAudio.open(FileAudioInput(file),File(temp.root,"cache.wav"),100000,frameCountCache=file);fail()}catch(expected:IllegalArgumentException){}
+  assertArrayEquals(original,file.readBytes())
+ }
 }
