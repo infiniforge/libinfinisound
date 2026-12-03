@@ -6,8 +6,13 @@ import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 import com.infinifolder.audio.stream.*
 
+/** Byte window of unconverted little-endian stereo PCM inside a CD-compatible WAVE. */
+data class CdPcmRange(val offset:Long,val length:Long)
+
 /** Red Book track conversion through the installed codec registry; sources are borrowed read-only. */
 object CdAudio {
+    /** Header-free payload window; reading it requires no decoding or PCM cache. */
+    fun nativePcmRange(input:AudioInput):CdPcmRange? = WavePcmDecoder.cdPcmRange(input)
     /** Classic CD-compatible WAVE/Vorbis headers; the consumer decides engine support. */
     fun nativeFileType(input: AudioInput): String? {
         val probe=input.probe()

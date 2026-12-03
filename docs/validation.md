@@ -182,7 +182,7 @@ versions are checked explicitly rather than bypassed during compilation.
 
 ## Positional CD audio and Android projection (2026-12-03)
 
-The audio-core suite passes 120 tests, including CD normalization/padding,
+The audio-core suite passes 121 tests, including CD normalization/padding,
 seek preservation, native header compatibility, unknown-length counting/cache,
 legacy-buffered-decoder exclusion, source/cache alias rejection, bounds,
 cancellation and source preservation. Android composition compiles independently
@@ -196,5 +196,7 @@ Libretro VFS adapter. Independent cursors, early/late positional reads, EOF,
 read-only behavior and nonzero decoded samples pass, including a two-minute
 FLAC late seek. No full PCM file is prepared before playback reads, and source
 hashes remain unchanged. The actual Genesis CD reader opens the projections.
+Native PCM byte windows exclude RIFF metadata without decoding. The actual
+Saturn/PCE CD readers also compare raw sectors against the projected samples.
 These checks do not establish audible playback, every codec/backend, retail
 CD compatibility or application activity/lifecycle behavior.

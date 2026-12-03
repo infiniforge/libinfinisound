@@ -136,6 +136,9 @@ behavior. Codec availability and other format-specific decoder limits still appl
 using WavePcmDecoder's header parser rather than inferred output precision (8-bit
 input also produces 16-bit streams). Compatible Vorbis headers return OGG. The
 consumer owns whether its particular engine actually accepts that native format.
+`nativePcmRange` returns the exact unconverted PCM byte window inside a compatible
+WAVE. It excludes all header/metadata chunks; raw-CD readers can project these
+bytes directly and pad the final sector without decoding or a PCM cache.
 
 `audio-processing` provides `AudioPcmDescriptor.openReadOnly`. Android's proxy FD
 adapts caller-owned positional PCM to a normal seekable file descriptor; exact

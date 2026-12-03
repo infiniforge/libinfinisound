@@ -13,12 +13,14 @@ object WavePcmDecoder : PcmDecoder {
         try { return WaveStream(ByteReader(source)) } catch (error: Throwable) { source.close(); throw error }
     }
     /** Classic uncompressed CD WAVE accepted by legacy emulator readers, without sample conversion. */
-    fun isCdCompatible(input: AudioInput): Boolean = runCatching {
-        (open(input) as WaveStream).use {it.nativeCd}
-    }.getOrDefault(false)
+    fun isCdCompatible(input: AudioInput): Boolean = cdPcmRange(input)!=null
+    internal fun cdPcmRange(input:AudioInput):CdPcmRange? = runCatching {
+        (open(input) as WaveStream).use {if(it.nativeCd)it.range else null}
+    }.getOrNull()
     private class WaveStream(private val r: ByteReader) : BlockPcmStream(), FrameSeekablePcmStream {
         override val format: PcmFormat
         val nativeCd: Boolean
+        val range get()=CdPcmRange(dataStart,end-dataStart)
         private val depth: Int
         private val tag: Int
         private var position: Long

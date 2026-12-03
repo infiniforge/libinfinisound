@@ -62,6 +62,25 @@ class CdAudioTest {
   }
   assertEquals(44+frames*4,source.length())
  }
+ @Test fun nativePcmWindowExcludesContainerHeadersAndMetadata() {
+  val source=temp.newFile("stereo.wav")
+  val stream=object:PcmStream {
+   override val format=PcmFormat(44100,2,1176,16)
+   var left=2352
+   override fun read(samples:IntArray,offset:Int,length:Int):Int {if(left==0)return -1;val n=minOf(left,length);repeat(n){samples[offset+it]=0x12340000};left-=n;return n}
+   override fun close() {}
+  }
+  PcmWaveWriter.write(stream,source)
+  val encoded=source.readBytes()
+  val junk="JUNK".toByteArray()+byteArrayOf(8,0,0,0)+ByteArray(8)
+  val expanded=encoded.copyOfRange(0,36)+junk+encoded.copyOfRange(36,encoded.size)
+  val riff=expanded.size-8;repeat(4){expanded[4+it]=(riff ushr (it*8)).toByte()};source.writeBytes(expanded)
+  val original=source.readBytes();val range=CdAudio.nativePcmRange(FileAudioInput(source))!!
+  assertEquals(60L,range.offset);assertEquals(4704L,range.length)
+  assertEquals(0x34,original[range.offset.toInt()].toInt() and 255);assertEquals(0x12,original[range.offset.toInt()+1].toInt() and 255)
+  assertNull(CdAudio.nativePcmRange(FileAudioInput(source())))
+  assertArrayEquals(original,source.readBytes())
+ }
  @Test fun emptyUnknownLengthAudioFailsWithoutCreatingAPcmFile() {
   var closed=false;var read=0
   val decoder=object:PcmDecoder {

@@ -296,7 +296,8 @@ noise gate without an Android dependency.
 PCM WAVE with bounded output; see [CD audio preparation](docs/architecture.md#cd-audio-preparation).
 
 `CdAudio.nativeFileType` identifies classic CD-compatible PCM WAVE and stereo
-44.1 kHz Vorbis for consumers with native support. `CdAudio.open` exposes a
+44.1 kHz Vorbis for consumers with native support. `CdAudio.nativePcmRange` exposes header-free original WAVE PCM for raw-CD readers.
+`CdAudio.open` exposes a
 sector-padded, positional CD PCM WAVE view backed by a bounded working cache;
 encoded input stays intact. Unknown decoded lengths are measured once without
 writing PCM and may use a caller-owned frame-count cache. Android consumers can
