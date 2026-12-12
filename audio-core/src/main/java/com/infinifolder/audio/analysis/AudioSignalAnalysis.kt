@@ -179,7 +179,7 @@ object AudioSignalAnalysis {
 
     private fun finiteSample(value: Float): Float = if (value.isFinite()) value.coerceIn(-1f, 1f) else 0f
 
-    private fun fft(real: DoubleArray, imaginary: DoubleArray) {
+    internal fun fft(real: DoubleArray, imaginary: DoubleArray) {
         val size = real.size
         var j = 0
         for (i in 1 until size) {

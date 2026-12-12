@@ -28,6 +28,18 @@ flowchart LR
 
 `audio-api` contains contracts, models and existing playlist/CUE/CDDB parsing. `audio-core` is a JVM library containing portable implementations and `AudioFileProcessor`; it has no dependency on an Android SDK, Activity, player service, storage runtime, output device or Cast service. `audio-processing` is the Android composition and native tracker packaging module. It depends on the core, and registers Android's extractor/codec adapter inside the library.
 
+## PCM onset analysis
+
+`SpectralOnsetDetector` in audio-core consumes contiguous interleaved decoded
+float PCM with absolute frame indices. It shares the PCM display spectrum’s FFT
+while using its own overlapping Hann windows, stereo power, logarithmic flux,
+and independently adaptive frequency-band histories. Its callback reports a
+`MusicalOnset` with the window center in media microseconds, normalized
+strength, coverage, attack steepness, frequency distribution, and confidence.
+A frame discontinuity clears analysis history. Optional diagnostics borrow
+the detector’s reused arrays for the duration of a hop callback. The consumer
+owns conversion to its output presentation clock and decides which hits to use.
+
 ## Input and stream contracts
 
 `AudioInput` is reopenable and creates independent closeable `AudioBytes` random-access handles. Codecs own the handles they open. `FileAudioInput` and `MemoryAudioInput` are JVM conveniences; the host retains staging/cache leases until their streams or preparations finish.
