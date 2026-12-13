@@ -29,3 +29,4 @@ Reusable audio parsing, decoding, synthesis, metadata, playlists, and signal pro
 - [Tempo and transient estimation](tempo-estimation.md): optional estimate and event contract for visual-reactive hosts.
 
 `audio-core` exposes `com.infinifolder.audio.encode.CdAudioEncoder` for streaming signed 16-bit little-endian stereo CD PCM at 44.1 kHz to FLAC or 320-kbit/s MP3. FLAC uses constant, fixed-order-2/Rice or verbatim subframes per RFC 9639 and preserves PCM MD5; MP3 uses pinned Jump3r 1.0.5 public APIs with a delay/padding tag. Inputs are borrowed; output files are caller-owned and removed on failure.
+- [LICENSE.md](../LICENSE.md).
