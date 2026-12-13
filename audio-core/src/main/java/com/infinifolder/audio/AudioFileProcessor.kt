@@ -7,6 +7,10 @@ import java.io.File
 import java.io.IOException
 import java.io.InterruptedIOException
 
+/** The available PCM decoder needs a full pass before it can publish an exact WAVE timeline. */
+class AudioPreparationRequiredException(name: String, cause: Throwable? = null) :
+    IOException("Progressive WAVE requires an exact PCM frame count for $name", cause)
+
 /** All codec selection and platform fallback belong here, independent of the audio output. */
 class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDecoder> = emptyList(),
     fallbackDecoders: List<PcmDecoder> = emptyList(), preferredDecoders: List<PcmDecoder> = emptyList()) {
@@ -109,27 +113,34 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
         }
     }
 
-    /** Known-length PCM is pulled lazily into an explicit disk cache; unknown lengths retain full preparation. */
+    /** Known-length PCM is pulled lazily into an explicit disk cache. An opt-out rejects full PCM preparation. */
     fun openWaveSource(input: AudioInput, scratch: File,
         preference: DecoderPreference = DecoderPreference.PLATFORM_FIRST,
         observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false },
-        metadata: io.github.gretchycat.infinistream.StreamMetadata = io.github.gretchycat.infinistream.StreamMetadata()
-    ): AudioWaveSource = openWaveSource(input,scratch,PcmOutputOptions(),preference,observer,cancelled,metadata)
+        metadata: io.github.gretchycat.infinistream.StreamMetadata = io.github.gretchycat.infinistream.StreamMetadata(),
+        allowFullPreparation: Boolean = true,
+    ): AudioWaveSource = openWaveSource(input,scratch,PcmOutputOptions(),preference,observer,cancelled,metadata,allowFullPreparation)
 
     /** Same decoder/fallback/cache contracts with explicitly negotiated output packing. */
     fun openWaveSource(input: AudioInput, scratch: File, output: PcmOutputOptions,
         preference: DecoderPreference = DecoderPreference.PLATFORM_FIRST,
         observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false },
-        metadata: io.github.gretchycat.infinistream.StreamMetadata = io.github.gretchycat.infinistream.StreamMetadata()
+        metadata: io.github.gretchycat.infinistream.StreamMetadata = io.github.gretchycat.infinistream.StreamMetadata(),
+        allowFullPreparation: Boolean = true,
     ): AudioWaveSource {
         require((input as? FileAudioInput)?.file?.canonicalFile != scratch.canonicalFile) { "PCM output must differ from source" }
         val sourceClosed = java.util.concurrent.atomic.AtomicBoolean(false)
         val isCancelled = { sourceClosed.get() || cancelled() }
         var failure: Exception? = null
+        var needsFullPreparation = false
         try {
             for (decoder in candidates(input, preference)) {
                 checkDecodeCancellation()
                 if (isCancelled()) throw InterruptedIOException("Audio preparation cancelled")
+                if (!allowFullPreparation && decoder === LegacyPcmDecoder) {
+                    needsFullPreparation = true
+                    continue
+                }
                 var stream: PcmStream? = null
                 try {
                     val pcm = openDecoder(decoder, input).forOutput(output)
@@ -138,13 +149,17 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
                         val result = AudioPreparation(pcm.format, pcm.decoderName ?: decoder.name, pcm.sourceFormat)
                         val source = PcmWaveSource(pcm, scratch, isCancelled, metadata) { observer?.prepared(it) }
                         stream = null // Source owns the decoder from here onwards.
-                        return AudioWaveSource(source, result, true, metadata, { sourceClosed.set(true) }) { error ->
-                            observer?.warning(result.decoder, error)
-                            // A decoder can fail after its initial block. Retain the full preparation
-                            // fallback policy before returning bytes for the failing request.
-                            val prepared = prepare(input, scratch, output, preference, observer, isCancelled)
-                            io.github.gretchycat.infinistream.FileSourceResource(scratch).open() to prepared
-                        }
+                        val recover: ((IOException) -> Pair<io.github.gretchycat.infinistream.ByteSource, AudioPreparation>)? =
+                            if (allowFullPreparation) { error ->
+                                observer?.warning(result.decoder, error)
+                                val prepared = prepare(input, scratch, output, preference, observer, isCancelled)
+                                io.github.gretchycat.infinistream.FileSourceResource(scratch).open() to prepared
+                            } else null
+                        return AudioWaveSource(source, result, true, metadata, { sourceClosed.set(true) }, recover)
+                    }
+                    if (!allowFullPreparation) {
+                        needsFullPreparation = true
+                        continue
                     }
                     val metrics = PcmSignalAccumulator()
                     val format = PcmWaveWriter.write(pcm, scratch, metrics::add, cancelled)
@@ -158,6 +173,7 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
                     if (failure == null) failure = error else failure.addSuppressed(error)
                 } finally { stream?.close() }
             }
+            if (needsFullPreparation) throw AudioPreparationRequiredException(input.name, failure)
             throw IOException("Unable to decode ${input.name}", failure)
         } catch (error: Throwable) { scratch.delete(); throw error }
     }
