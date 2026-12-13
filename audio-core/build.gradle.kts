@@ -3,6 +3,7 @@ java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaV
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
     api(project(":audio-api"))
+    implementation("de.sciss:jump3r:1.0.5")
     implementation("javazoom:jlayer:1.0.1")
     implementation("com.tianscar.javasound:jaad:0.9.4")
     testImplementation("junit:junit:4.13.2")
