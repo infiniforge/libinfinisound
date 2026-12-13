@@ -141,6 +141,28 @@ class PcmWaveSourceTest {
         }
     }
 
+    @Test fun streamingOnlyDoesNotDecodeAnUnknownLengthSourceToEof() {
+        val unknown = Decoder(100_000_000, known = false)
+        val scratch = temporary.newFile()
+        assertThrows(AudioPreparationRequiredException::class.java) {
+            AudioFileProcessor(listOf(unknown)).openWaveSource(input, scratch, allowFullPreparation = false)
+        }
+        assertEquals(0L, unknown.emitted)
+        assertEquals(1, unknown.closes)
+    }
+
+    @Test fun streamingOnlyClosesUnknownDecodersAndUsesAKnownPrefixWhenAvailable() {
+        val unknown = Decoder(100_000_000, known = false)
+        val known = Decoder(100_000_000)
+        AudioFileProcessor(listOf(unknown, known)).openWaveSource(input, temporary.newFile(),
+            allowFullPreparation = false).use { source ->
+            assertTrue(source.progressive)
+            assertEquals(4096L, known.emitted)
+            assertEquals(0L, unknown.emitted)
+            assertEquals(1, unknown.closes)
+        }
+    }
+
     @Test fun unknownFrameCountsRetainCompletePreparation() {
         val decoder = Decoder(10000, known = false)
         open(decoder).use { source ->

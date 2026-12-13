@@ -57,13 +57,15 @@ object AudioProcessing : AudioProcessor {
 
     /** PCM WAVE output with explicit packing; never opens an audio output device. */
     fun openWaveSource(source: File, scratch: File, output: PcmOutputOptions,
-        cancelled: () -> Boolean = { false }): AudioWaveSource =
+        cancelled: () -> Boolean = { false }, allowFullPreparation: Boolean = true): AudioWaveSource =
         files.openWaveSource(FileAudioInput(source),scratch,output,cancelled = cancelled,
-            metadata = io.github.gretchycat.infinistream.FileSourceResource(source).metadata)
+            metadata = io.github.gretchycat.infinistream.FileSourceResource(source).metadata,
+            allowFullPreparation = allowFullPreparation)
 
     fun openWaveSource(source: io.github.gretchycat.infinistream.SourceResource, scratch: File,
-        output: PcmOutputOptions, cancelled: () -> Boolean = { false }): AudioWaveSource =
-        files.openWaveSource(StreamAudioInput(source),scratch,output,cancelled = cancelled,metadata = source.metadata)
+        output: PcmOutputOptions, cancelled: () -> Boolean = { false }, allowFullPreparation: Boolean = true): AudioWaveSource =
+        files.openWaveSource(StreamAudioInput(source),scratch,output,cancelled = cancelled,metadata = source.metadata,
+            allowFullPreparation = allowFullPreparation)
 
     /** Host-owned WAVE cache for an exact-length synthesized stream (for example ANSI Music). */
     fun openWaveSource(stream: PcmStream, scratch: File, output: PcmOutputOptions = PcmOutputOptions(),
@@ -73,12 +75,14 @@ object AudioProcessing : AudioProcessor {
 
     /** Playback chooses the measured fast portable MPEG path, with Android fallback inside the library. */
     fun openPlaybackSource(source: File, scratch: File,
-        observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false }): AudioWaveSource {
+        observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false },
+        allowFullPreparation: Boolean = true,
+    ): AudioWaveSource {
         val input = FileAudioInput(source)
         val preference = if (StandardAudioDecoders.prefersPortablePlayback(input)) DecoderPreference.PORTABLE_FIRST
             else DecoderPreference.PLATFORM_FIRST
         return files.openWaveSource(input, scratch, preference, observer, cancelled,
-            io.github.gretchycat.infinistream.FileSourceResource(source).metadata)
+            io.github.gretchycat.infinistream.FileSourceResource(source).metadata, allowFullPreparation)
     }
 
     /** The host stages only when a legacy renderer requires a file/companion-file context. */
@@ -90,7 +94,9 @@ object AudioProcessing : AudioProcessor {
 
     /** Borrowed reopenable input; no implicit encoded-source download or output device access. */
     fun openPlaybackSource(source: io.github.gretchycat.infinistream.SourceResource, scratch: File,
-        observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false }): AudioWaveSource {
+        observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false },
+        allowFullPreparation: Boolean = true,
+    ): AudioWaveSource {
         val delegate = StreamAudioInput(source)
         val input = object : AudioInput {
             override val name = delegate.name
@@ -107,7 +113,7 @@ object AudioProcessing : AudioProcessor {
         }
         val preference = if (StandardAudioDecoders.prefersPortablePlayback(input)) DecoderPreference.PORTABLE_FIRST
             else DecoderPreference.PLATFORM_FIRST
-        return files.openWaveSource(input, scratch, preference, observer, cancelled, source.metadata)
+        return files.openWaveSource(input, scratch, preference, observer, cancelled, source.metadata, allowFullPreparation)
     }
 
     fun probeFormat(source: io.github.gretchycat.infinistream.SourceResource,

@@ -28,6 +28,18 @@ flowchart LR
 
 `audio-api` contains contracts, models and existing playlist/CUE/CDDB parsing. `audio-core` is a JVM library containing portable implementations and `AudioFileProcessor`; it has no dependency on an Android SDK, Activity, player service, storage runtime, output device or Cast service. `audio-processing` is the Android composition and native tracker packaging module. It depends on the core, and registers Android's extractor/codec adapter inside the library.
 
+## PCM onset analysis
+
+`SpectralOnsetDetector` in audio-core consumes contiguous interleaved decoded
+float PCM with absolute frame indices. It shares the PCM display spectrum’s FFT
+while using its own overlapping Hann windows, stereo power, logarithmic flux,
+and independently adaptive frequency-band histories. Its callback reports a
+`MusicalOnset` with the window center in media microseconds, normalized
+strength, coverage, attack steepness, frequency distribution, and confidence.
+A frame discontinuity clears analysis history. Optional diagnostics borrow
+the detector’s reused arrays for the duration of a hop callback. The consumer
+owns conversion to its output presentation clock and decides which hits to use.
+
 ## Input and stream contracts
 
 `AudioInput` is reopenable and creates independent closeable `AudioBytes` random-access handles. Codecs own the handles they open. `FileAudioInput` and `MemoryAudioInput` are JVM conveniences; the host retains staging/cache leases until their streams or preparations finish.
@@ -58,6 +70,12 @@ leases remain in the application. Existing source rate and surround-channel
 policy are retained, and default local playback does not request this conversion.
 
 For exact-length decoded streams, PcmWaveSource serializes a WAVE header and one initial PCM block, then pulls subsequent PCM into an explicit host-owned disk cache as requested. Optional FrameSeekablePcmStream decoders fill independent 4096-frame blocks; other decoders retain prefix decoding. Its positional reads are serialized and do not change independent sequential cursors. Backward access reuses valid cache blocks; forward access uses the decoder's exact output-frame timeline where supported. The Android standard backend and portable MPEG/FLAC/WAVE decoders provide that capability. MP3 uses an exact header-only packet index and bounded preroll to preserve decoder/encoder delay alignment. The index is built lazily and retains at most 4096 coarse anchors. Unknown decoded lengths keep complete preparation. The original prepared-file API and all codec implementations remain available. Late decode/seek failures are reported and retry full preparation under the same negotiated PCM format; cancellation never retries. No unavailable cache holes are exposed as zeros or EOF. Finished signal diagnostics require validation of every block exactly once.
+
+Hosts with an encoded playback path can pass `allowFullPreparation = false` to
+the WAVE playback APIs. This selects a decoder with a known PCM length when
+available and throws `AudioPreparationRequiredException` if the available
+decoders need a full render to determine it. A later decoder error in this
+mode propagates directly. The default retains complete preparation and retry.
 
 Portable MPEG decoding uses a bounded owned byte view which hides a trailing ID3v1 tag from JLayer, including after indexed restarts. The original source remains intact for metadata readers. Only three bytes at the footer marker are probed; tag bytes are never passed to packet look-ahead. Encoder trim, exact frame counts and synthesis are unchanged. This prevents a lost final packet from provoking the expensive full-preparation recovery path.
 
