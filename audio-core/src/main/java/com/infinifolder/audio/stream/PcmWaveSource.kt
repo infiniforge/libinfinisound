@@ -18,6 +18,7 @@ class PcmWaveSource internal constructor(
     scratch: File,
     private val cancelled: () -> Boolean,
     inputMetadata: StreamMetadata,
+    cacheFrames: Int = 4096,
     private val completed: (AudioPreparation) -> Unit
 ) : ByteSource, PositionalReadable {
     val format = pcm.format
@@ -33,11 +34,11 @@ class PcmWaveSource internal constructor(
     private val blocks = java.util.BitSet()
     private var cachedBlocks = 0L
     private var decoderFrame = 0L
-    private val blockFrames = 4096L
+    private val blockFrames = cacheFrames.toLong()
     private val file: RandomAccessFile
     private val closed = AtomicBoolean(false)
     private val lock = Any()
-    private val samples = IntArray(4096 * format.channels)
+    private val samples = IntArray(cacheFrames * format.channels)
     private val bytes = ByteArray(samples.size * width)
     private val metrics = PcmSignalAccumulator()
     private var available = 44L

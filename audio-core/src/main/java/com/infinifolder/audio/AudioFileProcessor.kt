@@ -99,14 +99,18 @@ class AudioFileProcessor @JvmOverloads constructor(platformDecoders: List<PcmDec
     fun openWaveSource(stream: PcmStream, scratch: File,
         output: PcmOutputOptions = PcmOutputOptions(), observer: AudioPreparationObserver? = null, cancelled: () -> Boolean = { false },
         metadata: io.github.gretchycat.infinistream.StreamMetadata = io.github.gretchycat.infinistream.StreamMetadata()
-    ): AudioWaveSource {
+    ): AudioWaveSource = cacheWaveSource(stream, scratch, output, observer, cancelled, metadata, 4096)
+
+    internal fun cacheWaveSource(stream: PcmStream, scratch: File, output: PcmOutputOptions,
+        observer: AudioPreparationObserver?, cancelled: () -> Boolean,
+        metadata: io.github.gretchycat.infinistream.StreamMetadata, cacheFrames: Int): AudioWaveSource {
         val pcm = stream.forOutput(output)
         val sourceClosed = java.util.concurrent.atomic.AtomicBoolean(false)
         try {
             if (pcm.format.totalFrames == null) throw IOException("An exact PCM length is required")
             if (cancelled()) throw InterruptedIOException("Audio preparation cancelled")
             val result = AudioPreparation(pcm.format, pcm.decoderName ?: "PCM", pcm.sourceFormat)
-            val source = PcmWaveSource(pcm, scratch, { sourceClosed.get() || cancelled() }, metadata) {
+            val source = PcmWaveSource(pcm, scratch, { sourceClosed.get() || cancelled() }, metadata, cacheFrames) {
                 observer?.prepared(it)
             }
             return AudioWaveSource(source, result, true, metadata, { sourceClosed.set(true) })

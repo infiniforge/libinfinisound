@@ -5,6 +5,7 @@ import java.io.IOException
 import java.io.InterruptedIOException
 import java.io.RandomAccessFile
 import com.infinifolder.audio.stream.*
+import io.github.gretchycat.infinistream.StreamMetadata
 
 /** Byte window of unconverted little-endian stereo PCM inside a CD-compatible WAVE. */
 data class CdPcmRange(val offset:Long,val length:Long)
@@ -84,42 +85,84 @@ object CdAudio {
                 }
                 measured
             }
-            // Capture one decoder for the lifetime of this view; seek/cache reads never
-            // switch the underlying stream or publish holes as silence.
-            val pcm=converted
             val padded=((frames+587)/588)*588
             if(padded<=0 || padded>(minOf(maxBytes,0xffffffffL+8)-44)/4)throw IOException("CD PCM exceeds byte budget")
-            val paddedFormat=converted.format.copy(totalFrames=padded)
-            open class Pad: PcmStream {
-                override val format=paddedFormat
-                override val decoderName get()=pcm.decoderName
-                override val sourceFormat get()=pcm.sourceFormat
-                var position=0L
-                override fun read(samples:IntArray,offset:Int,length:Int):Int {
-                    if(position>=padded)return -1
-                    if(position>=frames) {
-                        val n=minOf(length/2L,padded-position).toInt()*2
-                        java.util.Arrays.fill(samples,offset,offset+n,0);position+=n/2;return n
-                    }
-                    val requested=minOf(length.toLong(),(frames-position)*2).toInt()
-                    val n=pcm.read(samples,offset,requested)
-                    if(n<=0 || n>requested || n%2!=0)throw IOException("Incomplete decoded CD audio")
-                    position+=n/2;return n
-                }
-                override fun close()=pcm.close()
-            }
-            val stream=if(pcm is FrameSeekablePcmStream)object:Pad(),FrameSeekablePcmStream {
-                override fun seekToFrame(frame:Long) {
-                    require(frame in 0..padded)
-                    pcm.seekToFrame(minOf(frame,frames));position=frame
-                }
-            } else Pad()
-            scratch.absoluteFile.parentFile!!.mkdirs()
-            return processor.openWaveSource(stream,scratch,cancelled={
-                if(scratch.absoluteFile.parentFile!!.usableSpace<16*1024*1024)throw InterruptedIOException("Not enough space for CD PCM cache")
-                cancelled()
-            })
+            return openPaddedWave(converted, scratch, frames, padded, 4096, processor, cancelled)
         } catch(error:Throwable) {converted.close();scratch.delete();throw error}
+    }
+
+    /**
+     * Open a track on the disc's published timeline. Unknown durations are learned only at
+     * playback EOF. The decoder runs on demand and any short tail is padded with silence.
+     */
+    fun openForPlayback(input: AudioInput, scratch: File, publishedFrames: Long,
+        processor: AudioFileProcessor = AudioFileProcessor(),
+        preference: DecoderPreference = DecoderPreference.PORTABLE_FIRST,
+        cancelled: () -> Boolean = { false }, onLength: (Long) -> Unit = {}): AudioWaveSource {
+        require(publishedFrames in 1..(0xffffffffL - 36) / 4 && publishedFrames % 588 == 0L)
+        require((input as? FileAudioInput)?.file?.canonicalFile != scratch.canonicalFile) {
+            "CD PCM cache must differ from source"
+        }
+        val pcm = processor.openPcm(input, preference, false)
+            .forOutput(PcmOutputOptions(bitsPerSample = 16, sampleRate = 44100, channels = 2))
+        try {
+            val frames = pcm.format.totalFrames
+            val source = openPaddedWave(pcm, scratch, frames, publishedFrames, 1024, processor, cancelled, onLength)
+            try { if (frames != null) onLength(frames) }
+            catch (error: Throwable) { source.close(); throw error }
+            return source
+        } catch (error: Throwable) {
+            pcm.close()
+            scratch.delete()
+            throw error
+        }
+    }
+
+    private fun openPaddedWave(pcm: PcmStream, scratch: File, frames: Long?, padded: Long,
+        cacheFrames: Int, processor: AudioFileProcessor, cancelled: () -> Boolean,
+        onLength: (Long) -> Unit = {}): AudioWaveSource {
+        open class Pad : PcmStream {
+            override val format = pcm.format.copy(totalFrames = padded)
+            override val decoderName get() = pcm.decoderName
+            override val sourceFormat get() = pcm.sourceFormat
+            var position = 0L
+            private var end = frames?.coerceAtMost(padded)
+
+            override fun read(samples: IntArray, offset: Int, length: Int): Int {
+                if (position >= padded) return -1
+                val contentEnd = end ?: padded
+                if (position < contentEnd) {
+                    val requested = minOf(length.toLong(), (contentEnd - position) * 2).toInt()
+                    val count = pcm.read(samples, offset, requested)
+                    if (count in 1..requested && count % 2 == 0) {
+                        position += count / 2
+                        return count
+                    }
+                    if (count != -1 || end != null) throw IOException("Incomplete decoded CD audio")
+                    end = position
+                    onLength(position)
+                }
+                val count = minOf(length / 2L, padded - position).toInt() * 2
+                java.util.Arrays.fill(samples, offset, offset + count, 0)
+                position += count / 2
+                return count
+            }
+
+            override fun close() = pcm.close()
+        }
+        val stream = if (frames != null && pcm is FrameSeekablePcmStream) object : Pad(), FrameSeekablePcmStream {
+            override fun seekToFrame(frame: Long) {
+                require(frame in 0..padded)
+                pcm.seekToFrame(minOf(frame, frames))
+                position = frame
+            }
+        } else Pad()
+        val directory = scratch.absoluteFile.parentFile!!
+        directory.mkdirs()
+        return processor.cacheWaveSource(stream, scratch, PcmOutputOptions(), null, {
+            if (directory.usableSpace < 16 * 1024 * 1024) throw InterruptedIOException("Not enough space for CD PCM cache")
+            cancelled()
+        }, StreamMetadata(), cacheFrames)
     }
 
     fun prepare(input: AudioInput, destination: File, maxBytes: Long,

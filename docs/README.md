@@ -23,7 +23,7 @@ Reusable audio parsing, decoding, synthesis, metadata, playlists, and signal pro
 
 - [PCM effects](pcm-effects.md): immutable selection processing, filters, gate and normalization.
 
-- [CD audio preparation and byte budgets](architecture.md#cd-audio-preparation).
+- [CD audio preparation, progressive playback and byte budgets](architecture.md#cd-audio-preparation).
 
 - [CD streaming, exact timeline headers and Android file projection](architecture.md#cd-streaming-and-android-file-projection).
 - [Tempo and transient estimation](tempo-estimation.md): optional estimate and event contract for visual-reactive hosts.

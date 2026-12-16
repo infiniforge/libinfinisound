@@ -170,6 +170,11 @@ requires no broad storage or READ_LOGS permission. Source selection remains the
 consumer's InfiniSelect integration.
 
 
+`CdAudio.openForPlayback` uses the caller's published disc timeline to expose
+small PCM blocks immediately. Unknown duration is learned at playback EOF.
+The view clips at the published boundary and pads a short track with silence.
+Exact preparation callers can continue to use `CdAudio.open`.
+
 `CdAudio.waveHeader(frames)` emits only a validated canonical CD WAVE header for
 an exact, positive, sector-padded stereo PCM timeline. It performs no decoding
 and supplies no samples. Frontends with an explicit pending-audio policy may use

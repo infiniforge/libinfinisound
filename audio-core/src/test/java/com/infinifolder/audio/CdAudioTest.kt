@@ -142,6 +142,48 @@ class CdAudioTest {
   }
   assertEquals(1,scans);assertEquals(3,opens);assertTrue(proof.length()<4096)
  }
+ @Test fun playbackPublishesUnknownLengthPcmBeforeReachingTheEnd() {
+  val sourceFrames = 1200
+  var decoded = 0
+  var opens = 0
+  val lengths = mutableListOf<Long>()
+  val decoder = object : PcmDecoder {
+   override val name = "UnknownLengthPlayback"
+   override fun matches(input: AudioInput, probe: AudioProbe) = true
+   override fun open(input: AudioInput): PcmStream {
+    opens++
+    return object : PcmStream {
+     override val format = PcmFormat(44100, 2, null, 16)
+     override fun read(samples: IntArray, offset: Int, length: Int): Int {
+      val count = minOf(length / 2, sourceFrames - decoded)
+      if (count == 0) return -1
+      java.util.Arrays.fill(samples, offset, offset + count * 2, 0x12340000)
+      decoded += count
+      return count * 2
+     }
+     override fun close() {}
+    }
+   }
+  }
+  val declaredFrames = 5880L
+  val scratch = File(temp.root, "streaming.wav")
+  CdAudio.openForPlayback(MemoryAudioInput(byteArrayOf(1), "track.unknown"), scratch, declaredFrames,
+   AudioFileProcessor(listOf(decoder)), DecoderPreference.PLATFORM_FIRST, onLength = { lengths.add(it) }).use { wave ->
+   val sample = ByteArray(4)
+   val expected = byteArrayOf(0x34, 0x12, 0x34, 0x12)
+   assertEquals(44 + declaredFrames * 4, wave.metadata.length)
+   assertEquals(4, wave.readAt(44, sample, 0, 4))
+   assertArrayEquals(expected, sample)
+   assertTrue(decoded in 1 until sourceFrames)
+   assertTrue(lengths.isEmpty())
+   assertEquals(1, opens)
+   assertEquals(4, wave.readAt(44L + (sourceFrames - 1) * 4, sample, 0, 4))
+   assertArrayEquals(expected, sample)
+   assertEquals(4, wave.readAt(44L + sourceFrames * 4, sample, 0, 4))
+   assertArrayEquals(ByteArray(4), sample)
+   assertEquals(listOf(sourceFrames.toLong()), lengths)
+  }
+ }
  @Test fun positionalPreparationCannotOverwriteItsEncodedSource() {
   val file=source();val original=file.readBytes()
   try {CdAudio.open(FileAudioInput(file),file,100000);fail()}catch(expected:IllegalArgumentException){}
